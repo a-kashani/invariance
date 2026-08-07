@@ -1,0 +1,6 @@
+# Only Benchmark/ and ctrl_inv/ are tracked in this repo.
+# Everything else at the Invariant root is intentionally excluded.
+/*
+!/Benchmark/
+!/ctrl_inv/
+!/.gitignore
