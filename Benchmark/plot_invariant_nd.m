@@ -2,11 +2,22 @@ function plot_invariant_nd(example, n, z, g, V_func, center_bounds)
 % PLOT_INVARIANT_ND  Pairwise scatter subplots for n >= 4 systems.
 %   Each subplot projects data onto one (xi, xj) pair.
 %   Blue = in X \ O,  Orange = in invariant set O.
+%
+%   The LP data z is typically a coarse grid (few points per dimension in
+%   4D/5D), which makes these 2D projections look sparse/blocky. For the
+%   scatter itself, a denser independent sample within center_bounds is
+%   drawn and filtered to X, so the plot reads as a filled region instead
+%   of a sparse point cloud; z is unused once this sample is built.
 
 col_X  = [0.35, 0.65, 1.00];
 col_O  = [0.85, 0.33, 0.10];
 pairs  = nchoosek(1:n, 2);
 np     = size(pairs, 1);
+
+N_dense = 60000;
+z_full  = center_bounds(:,1) + (center_bounds(:,2) - center_bounds(:,1)) .* rand(n, N_dense);
+z       = z_full(:, g(z_full) <= 1);
+
 V_data = V_func(z);
 in_O   = V_data <= 1;
 

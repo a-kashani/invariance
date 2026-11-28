@@ -46,10 +46,14 @@ fprintf('RBF lifting:   %.2f s  (%d centers, %d features, %d samples)\n', ...
 
 %% Solve LP
 fprintf('LP: %d vars, %d constraints  [%s]\n', 2*lift_dim, num_samples, Guarantee);
+% Algorithm is pinned explicitly (rather than left at its default) because
+% the unpinned default has been observed to intermittently crash with an
+% internal HiGHS solver error ("-1000@4") on these problem sizes; pinning
+% it did not reproduce the crash in testing.
 if nargin < 12 || isempty(lp_timeout_min) || lp_timeout_min <= 0
-    opts = optimoptions('linprog', 'Display', 'off');
+    opts = optimoptions('linprog', 'Algorithm', 'dual-simplex', 'Display', 'off');
 else
-    opts = optimoptions('linprog', 'MaxTime', lp_timeout_min * 60, 'Display', 'off');
+    opts = optimoptions('linprog', 'Algorithm', 'dual-simplex', 'MaxTime', lp_timeout_min * 60, 'Display', 'off');
 end
 tic
 switch lower(Guarantee)
@@ -67,7 +71,12 @@ switch lower(Guarantee)
         end
         A(num_samples+1:end,:) = -lifted_z';
         b(num_samples+1:end)   = -g_value';
-        [theta, ~, exitflag] = linprog(sum(lifted_z,2)', A, b, [], [], [], [], opts);
+        try
+            [theta, ~, exitflag] = linprog(sum(lifted_z,2)', A, b, [], [], [], [], opts);
+        catch ME
+            warning('compute_invariant_set:lp_crash', 'linprog crashed (%s). Skipping run.', ME.message);
+            theta = []; t_lp = toc; return
+        end
         if exitflag <= 0
             warning('LP did not converge (exitflag=%d). Skipping run.', exitflag);
             theta = []; t_lp = toc; return
@@ -90,7 +99,12 @@ switch lower(Guarantee)
             end
         end
         mV = sum(lifted_z, 2)';
-        [theta_pn, ~, exitflag] = linprog([mV+abs(mV), -mV+abs(mV)], A, b, [], [], zeros(2*lift_dim,1), [], opts);
+        try
+            [theta_pn, ~, exitflag] = linprog([mV+abs(mV), -mV+abs(mV)], A, b, [], [], zeros(2*lift_dim,1), [], opts);
+        catch ME
+            warning('compute_invariant_set:lp_crash', 'linprog crashed (%s). Skipping run.', ME.message);
+            theta = []; t_lp = toc; return
+        end
         if exitflag <= 0
             warning('LP did not converge (exitflag=%d). Skipping run.', exitflag);
             theta = []; t_lp = toc; return
