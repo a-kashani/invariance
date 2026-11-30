@@ -4,3 +4,6 @@
 !/Benchmark/
 !/ctrl_inv/
 !/.gitignore
+
+# Never track zip archives
+*.zip
